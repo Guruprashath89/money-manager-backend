@@ -1,4 +1,5 @@
 import express from "express";
+import auth from "../middleware/auth.js";
 import Transaction from "../models/Transaction.js";
 
 const router = express.Router();
@@ -6,9 +7,12 @@ console.log("📦 transactions route file loaded");
 
 
 // POST /transactions
-router.post("/", async (req, res) => {
+router.post("/", auth, async (req, res) =>  {
   try {
-    const transaction = await Transaction.create(req.body);
+    const transaction = await Transaction.create({
+  ...req.body,
+  userId: req.user.userId
+});
     res.status(201).json(transaction);
   } catch (error) {
     res.status(400).json({ error: error.message });
@@ -16,9 +20,11 @@ router.post("/", async (req, res) => {
 });
 
 // ✅ GET all transactions
-router.get("/", async (req, res) => {
+router.get("/", auth, async (req, res) =>  {
   try {
-    const transactions = await Transaction.find();
+    const transactions = await Transaction.find({
+  userId: req.user.userId
+});
     res.json(transactions);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -27,11 +33,14 @@ router.get("/", async (req, res) => {
 
 
 // DELETE /transactions/:id
-router.delete("/:id", async (req, res) => {
+router.delete("/:id", auth, async (req, res) => {
   try {
     const { id } = req.params;
 
-    await Transaction.findByIdAndDelete(id);
+   await Transaction.findOneAndDelete({
+  _id: id,
+  userId: req.user.userId
+});
 
     res.json({ message: "Transaction deleted successfully" });
   } catch (error) {
@@ -41,9 +50,12 @@ router.delete("/:id", async (req, res) => {
 
 
 // UPDATE /transactions/:id (12-hour rule)
-router.put("/:id", async (req, res) => {
+router.put("/:id", auth, async (req, res) => {
   try {
-    const transaction = await Transaction.findById(req.params.id);
+   const transaction = await Transaction.findOne({
+  _id: req.params.id,
+  userId: req.user.userId
+});
 
     if (!transaction) {
       return res.status(404).json({ message: "Transaction not found" });
@@ -60,11 +72,14 @@ router.put("/:id", async (req, res) => {
       });
     }
 
-    const updated = await Transaction.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true }
-    );
+    const updated = await Transaction.findOneAndUpdate(
+  {
+    _id: req.params.id,
+    userId: req.user.userId
+  },
+  req.body,
+  { new: true }
+);
 
     res.json(updated);
   } catch (error) {
